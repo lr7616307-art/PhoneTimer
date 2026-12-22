@@ -17,6 +17,7 @@ public class WidgetProvider extends AppWidgetProvider {
     }
 
     static void refresh(Context context) {
+        ControlWidgetProvider.refresh(context);
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         int[] ids = manager.getAppWidgetIds(new ComponentName(context, WidgetProvider.class));
         if (ids != null && ids.length > 0) {

@@ -12,9 +12,8 @@ import android.provider.Settings;
 import android.view.WindowManager;
 
 /**
- * Backup host. Used when Android leaves the accessibility service stuck (for example after
- * "Clear all"). It starts when you open the app, and it stops itself as soon as the
- * accessibility service is alive again.
+ * The always-on host: a foreground service (this is why you see the notification).
+ * Auto-lock uses device admin, which can only lock the screen.
  */
 public class TimerService extends Service implements Engine.Host {
 
@@ -29,11 +28,6 @@ public class TimerService extends Service implements Engine.Host {
             startForeground(Engine.NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         } else {
             startForeground(Engine.NOTIF_ID, n);
-        }
-
-        if (LockService.instance != null) {
-            stopSelf();
-            return START_NOT_STICKY;
         }
         engine.start();
         return START_STICKY;
@@ -52,8 +46,6 @@ public class TimerService extends Service implements Engine.Host {
 
     @Override
     public boolean lockScreen() {
-        LockService s = LockService.instance;
-        if (s != null) return s.lockScreen();
         DevicePolicyManager dpm = getSystemService(DevicePolicyManager.class);
         ComponentName admin = new ComponentName(this, AdminReceiver.class);
         if (dpm != null && dpm.isAdminActive(admin)) {

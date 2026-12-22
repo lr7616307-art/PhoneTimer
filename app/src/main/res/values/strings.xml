@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Phone Timer</string>
-    <string name="accessibility_description">Lets Phone Timer lock your screen when your chosen time is up. It does not read or collect anything on your screen.</string>
     <string name="widget_description">One tap starts Phone Timer, or shows / hides the floating circle.</string>
+    <string name="widget_control_description">Start or stop Phone Timer, show or hide the circle and pick the auto-lock time (1, 2, 3, 5 or 10 minutes).</string>
 </resources>

@@ -30,8 +30,7 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * The timer brain. It can be hosted by the accessibility service (main way) or by the
- * foreground service (backup way, used when Android leaves the accessibility service stuck).
+ * The timer brain. It runs inside the foreground service (TimerService).
  */
 class Engine {
 

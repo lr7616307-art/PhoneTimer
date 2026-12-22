@@ -16,14 +16,14 @@ import android.widget.Button;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
-import android.widget.Toast;
 
 public class MainActivity extends Activity {
 
     private SharedPreferences prefs;
-    private TextView tvLimit, tvNotif, tvLock, tvBackup;
+    private TextView tvLimit, tvNotif, tvOverlay, tvAdmin;
     private Button btnToggle;
     private Switch swBubble;
+    private SeekBar seek;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -33,10 +33,10 @@ public class MainActivity extends Activity {
 
         tvLimit = findViewById(R.id.tvLimit);
         tvNotif = findViewById(R.id.tvNotif);
-        tvLock = findViewById(R.id.tvLock);
-        tvBackup = findViewById(R.id.tvBackup);
+        tvOverlay = findViewById(R.id.tvOverlay);
+        tvAdmin = findViewById(R.id.tvAdmin);
         btnToggle = findViewById(R.id.btnToggle);
-        SeekBar seek = findViewById(R.id.seekLimit);
+        seek = findViewById(R.id.seekLimit);
 
         swBubble = findViewById(R.id.swBubble);
         swBubble.setChecked(prefs.getBoolean(Engine.KEY_BUBBLE, true));
@@ -49,13 +49,15 @@ public class MainActivity extends Activity {
         // 1..60 minutes
         seek.setMax(59);
         int limit = prefs.getInt(Engine.KEY_LIMIT, 5);
-        seek.setProgress(limit - 1);
+        seek.setProgress(Math.max(0, Math.min(59, limit - 1)));
         showLimit(limit);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
                 showLimit(progress + 1);
-                prefs.edit().putInt(Engine.KEY_LIMIT, progress + 1).apply();
+                if (fromUser) {
+                    prefs.edit().putInt(Engine.KEY_LIMIT, progress + 1).apply();
+                }
             }
 
             @Override
@@ -65,6 +67,7 @@ public class MainActivity extends Activity {
             @Override
             public void onStopTrackingTouch(SeekBar bar) {
                 Engine.kickNow();
+                WidgetProvider.refresh(MainActivity.this);
             }
         });
 
@@ -73,9 +76,6 @@ public class MainActivity extends Activity {
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
             }
         });
-
-        findViewById(R.id.btnLock).setOnClickListener(v ->
-                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
         findViewById(R.id.btnOverlay).setOnClickListener(v -> startActivity(new Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -103,12 +103,9 @@ public class MainActivity extends Activity {
             prefs.edit().putBoolean(Engine.KEY_RUNNING, !on).apply();
             if (on) {
                 stopService(new Intent(this, TimerService.class));
-            } else if (LockService.instance == null && !accessibilityListed()) {
-                Toast.makeText(this,
-                        "Also turn on Phone Timer in Accessibility settings (button above)",
-                        Toast.LENGTH_LONG).show();
+            } else {
+                ensureEngine();
             }
-            ensureEngine();
             Engine.kickNow();
             refresh();
         });
@@ -122,9 +119,9 @@ public class MainActivity extends Activity {
         refresh();
     }
 
-    /** If Android left the accessibility service stuck, run the backup engine instead. */
+    /** Make sure the tracker is running whenever it is switched on. */
     private void ensureEngine() {
-        if (prefs.getBoolean(Engine.KEY_RUNNING, false) && LockService.instance == null) {
+        if (prefs.getBoolean(Engine.KEY_RUNNING, false) && Engine.current == null) {
             try {
                 startForegroundService(new Intent(this, TimerService.class));
             } catch (Exception ignored) {
@@ -136,12 +133,6 @@ public class MainActivity extends Activity {
         return new ComponentName(this, AdminReceiver.class);
     }
 
-    private boolean accessibilityListed() {
-        String s = Settings.Secure.getString(getContentResolver(),
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        return s != null && s.contains(getPackageName() + "/");
-    }
-
     private void showLimit(int minutes) {
         tvLimit.setText("Auto-lock after: " + Engine.limitText(minutes));
     }
@@ -151,22 +142,17 @@ public class MainActivity extends Activity {
                 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 == PackageManager.PERMISSION_GRANTED;
         tvNotif.setText(notifOk ? "✔ Notifications allowed" : "✘ Notifications not allowed yet");
-
-        if (LockService.instance != null) {
-            tvLock.setText("✔ Accessibility is on (timer, circle and auto-lock run)");
-        } else if (accessibilityListed()) {
-            tvLock.setText("⚠ Android left Accessibility stuck (happens after 'Clear all'). "
-                    + "Backup mode is running instead. A phone restart fixes it fully.");
-        } else {
-            tvLock.setText("✘ Accessibility is off (find Phone Timer there and turn it on)");
-        }
+        tvOverlay.setText(Settings.canDrawOverlays(this)
+                ? "✔ Floating circle allowed" : "✘ Floating circle not allowed yet");
 
         DevicePolicyManager dpm = getSystemService(DevicePolicyManager.class);
         boolean adminOk = dpm != null && dpm.isAdminActive(adminComponent());
-        tvBackup.setText("Backup mode (works even if Accessibility gets stuck):\n"
-                + (Settings.canDrawOverlays(this) ? "✔" : "✘") + " floating circle    "
-                + (adminOk ? "✔" : "✘") + " auto-lock");
+        tvAdmin.setText(adminOk ? "✔ Auto-lock allowed" : "✘ Auto-lock not allowed yet");
 
+        // The widgets can change these, so show the current values.
+        int limit = prefs.getInt(Engine.KEY_LIMIT, 5);
+        seek.setProgress(Math.max(0, Math.min(59, limit - 1)));
+        showLimit(limit);
         swBubble.setChecked(prefs.getBoolean(Engine.KEY_BUBBLE, true));
         btnToggle.setText(prefs.getBoolean(Engine.KEY_RUNNING, false)
                 ? "Turn OFF Phone Timer" : "Turn ON Phone Timer");
